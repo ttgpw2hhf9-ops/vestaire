@@ -2,8 +2,9 @@ name: Mettre à jour le hub
 
 on:
   schedule:
-    # Toutes les 30 min de 4h à 22h59 UTC = 6h–1h (heure d'été) / 5h–0h (heure d'hiver), heure de Paris
-    - cron: "17 4-22/2 * * *"
+    # Essai toutes les 30 min de 4h à 22h59 UTC (6h–1h Paris l'été, 5h–0h l'hiver).
+    # GitHub en saute beaucoup ; le robot ne fait un vrai passage que si le dernier date de 1 h 50 ou plus (maj-76).
+    - cron: "7,37 4-22 * * *"
   workflow_dispatch: {}
   push:
     branches: [main]
@@ -15,7 +16,8 @@ permissions:
 
 concurrency:
   group: hub
-  cancel-in-progress: true
+  # Un essai programmé n'annule jamais un passage en cours ; ↻ et les dépôts, si.
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 jobs:
   update:
@@ -30,10 +32,14 @@ jobs:
         with:
           node-version: 20
       - name: Récupérer les news et les matchs
+        id: robot
         run: node scripts/update.mjs
       - uses: actions/configure-pages@v5
+        if: steps.robot.outputs.skip != 'true'
       - uses: actions/upload-pages-artifact@v3
+        if: steps.robot.outputs.skip != 'true'
         with:
           path: site
       - id: deploy
+        if: steps.robot.outputs.skip != 'true'
         uses: actions/deploy-pages@v4
