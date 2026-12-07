@@ -485,6 +485,11 @@ select.in{appearance:auto}
   .app .msg:not(.nw) .hov{top:auto;bottom:9px}
   .hov .ha{font-size:12.5px;font-weight:600;line-height:1;padding:7px 12px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);color:var(--fg);cursor:pointer;white-space:nowrap}
   .hov .ha:hover{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+  /* maj-76 : sur les news, les boutons sont sur la ligne du haut, juste à gauche de l'heure */
+  .app .msg.nw .hov{position:static;display:none;opacity:1;margin:-5px 0 -5px auto;flex:none}
+  .app .msg.nw:hover .hov{display:flex}
+  .app .msg.nw:hover .nwtop time{margin-left:4px}
+  .app .msg.nw .hov .ha{padding:5px 10px;font-size:12px}
 }
 </style>
 </head>
@@ -666,7 +671,8 @@ async function checkRobot(){if(!D.repo)return;
     if(wf&&wf.state&&wf.state!=="active")robot={state:"paused",at:now,run:`https://github.com/${D.repo}/actions`};
     else if(stuck)robot={state:"stuck",run:stuck.html_url,since:stuck.created_at,at:now};
     else if(open.length)robot={state:"running",at:now};
-    else if(lastOk&&now-Date.parse(lastOk.updated_at)>150*6e4&&isRobotHours())robot={state:"late",since:lastOk.updated_at,at:now,run:`https://github.com/${D.repo}/actions`};
+    // maj-76 : « en retard » se juge sur la dernière publication des news (les essais programmés qui ne font rien sont aussi « réussis »)
+    else if(D.updatedAt&&now-Date.parse(D.updatedAt)>180*6e4&&isRobotHours())robot={state:"late",since:D.updatedAt,at:now,run:`https://github.com/${D.repo}/actions`};
     else robot={state:"ok",at:now}}
   catch(e){robot={state:"",at:Date.now()}}
   // Tant que le robot tourne : nouvelle vérification toutes les 30 s ; à la fin, rechargement des news
@@ -744,7 +750,7 @@ function hovActs(a){const id=esc(a.id);let h="";
   else{if(!isSaved(a.id))h+=`<span class="ha" role="button" data-hact="save" data-id="${id}">À lire</span>`;if(!isRead(a.id))h+=`<span class="ha" role="button" data-hact="read" data-id="${id}">Lu</span>`}
   return h?`<span class="hov">${h}</span>`:""}
 function newsRow(a){const t=TEAMS()[a.team],un=!isRead(a.id),b=BADGE[a.sport],col=t?t.c1:(b?b[1]:"#55657d"),th=t?(t.label||t.name):(a.sport||""),s="",img="",/* maj-75 : carte de news = titre seul (ni résumé ni vignette) */ini=(a.source.split(" · ")[0].replace(/[^A-Za-zÀ-ÿ]/g,"").slice(0,2)||"?").toUpperCase(),logo=D.sources.some(x=>(x.chip||x.logo)&&x.name===a.source);
-  return `<button class="msg nw${un?" unread":""}${img?" hasimg":""}${ui.open===a.id?" sel":""}" data-msg="${esc(a.id)}" style="--c1:${esc(col)}"><span class="nwtop"><span class="sl"><b>${esc(ini)}</b>${logo?`<img src="logos/${esc(srcSlug(a.source))}.png" alt="" onerror="this.remove()">`:""}</span><span class="sn">${esc(a.source)}</span>${th?`<span class="tdot"></span><span class="tn">${esc(th)}</span>`:""}${isSaved(a.id)?`<span class="saved-ico${ui.view==="saved"?" unsave":""}" ${ui.view==="saved"?`data-unsave="${esc(a.id)}" aria-label="Retirer de À lire"`:`aria-label="Mis de côté"`}>${I.bmkFill}</span>`:""}<time>${agoFr(a.publishedAt)}</time></span><span class="txt"><span class="t">${esc(a.title)}</span>${s?`<span class="s">${esc(s)}</span>`:""}</span>${img?`<img class="th" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('hasimg');this.remove()">`:""}${hovActs(a)}</button>`}
+  return `<button class="msg nw${un?" unread":""}${img?" hasimg":""}${ui.open===a.id?" sel":""}" data-msg="${esc(a.id)}" style="--c1:${esc(col)}"><span class="nwtop"><span class="sl"><b>${esc(ini)}</b>${logo?`<img src="logos/${esc(srcSlug(a.source))}.png" alt="" onerror="this.remove()">`:""}</span><span class="sn">${esc(a.source)}</span>${th?`<span class="tdot"></span><span class="tn">${esc(th)}</span>`:""}${isSaved(a.id)?`<span class="saved-ico${ui.view==="saved"?" unsave":""}" ${ui.view==="saved"?`data-unsave="${esc(a.id)}" aria-label="Retirer de À lire"`:`aria-label="Mis de côté"`}>${I.bmkFill}</span>`:""}${hovActs(a)}<time>${agoFr(a.publishedAt)}</time></span><span class="txt"><span class="t">${esc(a.title)}</span>${s?`<span class="s">${esc(s)}</span>`:""}</span>${img?`<img class="th" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('hasimg');this.remove()">`:""}</button>`}
 function row(a){if(isNewsCard(a)&&!isMasked(a))return newsRow(a);const m=isMasked(a),t=TEAMS()[a.team],kk=!m&&kickOf(a),ag=!m&&isAg(a);return `<button class="msg ${isRead(a.id)?"":"unread"}${ui.open===a.id?" sel":""}${ag?" ag "+(a.cat==="classement"?"ag-cl":"ag-pre"):""}${kk?" has-kick":""}" data-msg="${esc(a.id)}" ${m?'data-masked="1"':""} style="--c1:${esc(aColor(a))}">${aCrest(a)}
   <span class="body"><span class="from">${isRead(a.id)?"":`<span class="dot" aria-hidden="true"></span><span class="vh">Non lu</span><time>${hm(a.publishedAt)}</time>`}${esc(a.source)} <span class="tag ${esc(a.cat)}">${esc(CATS[a.cat]||a.cat)}</span></span>${m?`<span class="subj masked">${I.eye}${t?esc(t.label||t.name)+" : r":"R"}ésultat caché · touche pour l'afficher</span>`:`<span class="subj">${esc(a.title)}</span>${ag?agExtra(a):""}`}</span>
   <span class="right">${kk?`<span class="kick"><b>${hm(kk)}</b><span>${esc(kickLabel(a,kk))}</span></span>`:isRead(a.id)?`<time>${hm(a.publishedAt)}</time>`:""}${isSaved(a.id)?`<span class="saved-ico" aria-label="Mis de côté">${I.bmkFill}</span>`:""}</span>${m?"":hovActs(a)}</button>`}

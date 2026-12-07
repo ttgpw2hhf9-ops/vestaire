@@ -484,6 +484,18 @@ let prevData = {};
     try { prevData = await get(url + "?t=" + now, { json: true }) || {}; } catch {}
   }
 }
+
+// maj-76 : garde-fou des passages programmés. GitHub saute beaucoup de passages : le workflow en demande toutes les 30 min,
+// mais un passage programmé s'arrête tout de suite si le dernier passage publié date de moins de 1 h 50
+// (rythme réel ~2 h, Google Actualités pas plus sollicité). Lancement manuel (↻) et dépôt : toujours un vrai passage.
+if (process.env.GITHUB_EVENT_NAME === "schedule" && prevData.updatedAt) {
+  const age = now - Date.parse(prevData.updatedAt), MIN_GAP = 110 * 60e3;
+  if (age >= 0 && age < MIN_GAP) {
+    console.log(`Dernier passage il y a ${Math.round(age / 60e3)} min (< 110 min) : rien à faire, prochain essai plus tard.`);
+    if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, "skip=true\n");
+    process.exit(0);
+  }
+}
 const prev = prevData.articles || [];
 
 // Historique : TheSportsDB (gratuit) ne donne que le dernier / prochain match -> on cumule d'un passage à l'autre
