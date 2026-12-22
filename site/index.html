@@ -491,6 +491,24 @@ select.in{appearance:auto}
   .app .msg.nw:hover .nwtop time{margin-left:4px}
   .app .msg.nw .hov .ha{padding:5px 10px;font-size:12px}
 }
+
+/* ===== maj-77 : ordinateur et iPad à l'horizontale — interface pleine largeur comme L'actu =====
+   L'appli occupe toute la fenêtre (en-tête et barre du bas d'un bord à l'autre), le contenu reste
+   dans une colonne centrée de 680 px. Pas de photo/filigrane d'équipe en fond sur grand écran. */
+@media (min-width:700px){
+  body{background:var(--bg)}
+  .app{max-width:none;box-shadow:none}
+  .app{--col:680px;--pad:max(16px,calc((100% - var(--col)) / 2))}
+  .app .appbar{padding-left:var(--pad);padding-right:var(--pad)}
+  .app .sports{padding-left:calc(var(--pad) - 6px);padding-right:calc(var(--pad) - 6px)}
+  .app .teams{padding-left:var(--pad);padding-right:var(--pad)}
+  .hmenu{right:max(12px,calc((100% - var(--col)) / 2))}
+  .app .screen,.app.themed .screen{padding-left:max(0px,calc((100% - var(--col)) / 2 - 12px));padding-right:max(0px,calc((100% - var(--col)) / 2 - 12px))}
+  .app .tabbar{padding-left:max(0px,calc((100% - var(--col)) / 2));padding-right:max(0px,calc((100% - var(--col)) / 2))}
+  .sheet>*{padding-left:var(--pad)!important;padding-right:var(--pad)!important}
+  .wm{display:none!important}
+  .app.themed .msg{background:var(--panel)}
+}
 </style>
 </head>
 <body>

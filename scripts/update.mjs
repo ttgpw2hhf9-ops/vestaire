@@ -69,6 +69,9 @@ function discoverFeed(html, base) {
 
 // ---------- classement ----------
 const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+// maj-77 : clé de comparaison des titres (doublons). Ignore un préfixe de match du type « US Castanet/OM - » :
+// le même article arrive par le site sans préfixe et par Google Actualités avec.
+const titleKey = t => norm(String(t || "").replace(/^[^-–—|]{2,40}\/[^-–—|]{2,40}\s+[-–—]\s+/, "")).replace(/[^a-z0-9]/g, "").slice(0, 60);
 function matches(team, text) {
   return (team.keywords || []).some(k => {
     if (k.length <= 3 && k === k.toUpperCase()) return new RegExp(`(^|[^A-Za-z])${k}([^A-Za-z]|$)`).test(text); // sigles (OM) : sensible à la casse
@@ -79,6 +82,17 @@ function matches(team, text) {
 const shunned = (team, text) => !!(team && team.exclude && team.exclude.length && matches({ keywords: team.exclude }, text));
 // Morceaux d'adresse à écarter pour un site ("urlExclude" dans sources.json, ex. vidéos et rubrique Médias de L'Équipe)
 const urlShunned = (src, url) => !!(src && src.urlExclude && src.urlExclude.some(u => String(url || "").includes(u)));
+// maj-77 : "filter" peut être true (mots-clés de l'équipe) ou une liste de mots ajoutés à ces mots-clés (ex. Le Phocéen : olympien, Genesio…)
+const filterOf = (src, t) => Array.isArray(src.filter) ? { keywords: [...(t.keywords || []), ...src.filter] } : t;
+// maj-77 : les réglages d'un site (filter, exclude, titleStartExclude) s'appliquent aussi aux articles déjà publiés
+function srcRejects(a) {
+  const src = cfg.sources.find(s => s.name === a.source); if (!src || !src.scope || src.scope.startsWith("sport:")) return false;
+  const t = cfg.teams.find(x => x.key === src.scope); const text = a.title + " " + (a.summary || "");
+  if (titleShunned(src, a.title)) return true;
+  if (src.exclude && matches({ keywords: src.exclude }, text)) return true;
+  if (t && src.filter && !matches(filterOf(src, t), text)) return true;
+  return false;
+}
 // Débuts de titre à écarter pour un site ("titleStartExclude" dans sources.json, ex. rubriques « Talk Show », « OM au Café » du Phocéen) :
 // compare le DÉBUT du titre seulement, sans accents ni majuscules (« OM au Café 30/10/26 : … » écarté, « Genesio : pas de commentaire » gardé)
 const titleShunned = (src, title) => { if (!(src && src.titleStartExclude && src.titleStartExclude.length)) return false;
@@ -199,7 +213,7 @@ for (const src of cfg.sources) {
       if (hit) team = hit.key; else if (src.keep !== "all") continue;
     } else {
       const t = teamByKey[src.scope]; if (!t) continue;
-      if ((src.filter || (fellBack && src.filterIfFallback)) && !matches(t, text)) continue;
+      if ((src.filter || (fellBack && src.filterIfFallback)) && !matches(filterOf(src, t), text)) continue;
       if (src.exclude && matches({ keywords: src.exclude }, text)) continue; // mots à écarter pour ce site (ex. hockey)
       if (shunned(t, text)) continue;
       team = t.key; sport = t.sport;
@@ -723,11 +737,11 @@ const ficheOff = a => { const id = String(a.id); return id === "tbc-essai" // fi
   || (id.startsWith("nba-soir-") ? !fiches.nbaSoir : id.startsWith("nba-") ? !fiches.nba : id.startsWith("mlb-soir-") ? !fiches.mlbSoir : id.startsWith("foot-we-") ? !fiches.footWeekend : id.startsWith("classements-") ? !fiches.classementsLundi : id.startsWith("tbc-") ? !fiches.baseballCube : false); };
 for (const a of prev) if (activeSources.has(a.source) && !urlShunned(srcByName[a.source], a.url) && !titleShunned(srcByName[a.source], a.title) && !ficheOff(a)) byId.set(a.id, AUTO.has(a.source) ? a
   : { ...a, cat: category(a.title), ...(shunned(teamByKey[a.team], a.title + " " + (a.summary || "")) ? { team: null } : {}) }); // article déjà publié : perd l'étiquette de l'équipe, reste dans le sport
-const prevTitles = new Set(prev.map(a => norm(a.title).replace(/[^a-z0-9]/g, "").slice(0, 60)));
+const prevTitles = new Set(prev.map(a => titleKey(a.title)));
 for (const f of fresh) {
   const { firstSeen, ...a } = f, old = byId.get(a.id);
   if (old) { byId.set(a.id, { ...a, ...(old.table ? { table: old.table, summary: old.summary } : {}), publishedAt: old.publishedAt }); continue; }
-  if (firstSeen) { if (prevTitles.has(norm(a.title).replace(/[^a-z0-9]/g, "").slice(0, 60))) continue; a.publishedAt = new Date().toISOString(); }
+  if (firstSeen) { if (prevTitles.has(titleKey(a.title))) continue; a.publishedAt = new Date().toISOString(); }
   byId.set(a.id, a);
 }
 for (const [k, a] of byId) if (Date.parse(a.publishedAt) > Date.now() && a.source !== "Agenda") byId.set(k, { ...a, publishedAt: new Date().toISOString() });
@@ -736,8 +750,9 @@ const sorted = [...byId.values()]
   .filter(a => teams.some(t => t.key === a.team) || (!a.team && a.sport))
   .filter(a => AUTO.has(a.source) || (goodTitle(a.title, a.source) && !excluded(a.title + " " + (a.summary || ""))))
   .filter(a => now - Date.parse(a.publishedAt) <= KEEP_DAYS * DAY)
+  .filter(a => !srcRejects(a))
   .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
-  .filter(a => { const k = norm(a.title).replace(/[^a-z0-9]/g, "").slice(0, 60); if (seenTitles.has(k)) return false; seenTitles.add(k); return true; });
+  .filter(a => { const k = titleKey(a.title); if (seenTitles.has(k)) return false; seenTitles.add(k); return true; });
 // Plafond global, mais chaque équipe garde ses PER_TEAM articles les plus récents (clubs peu couverts : Red Star, Servette…)
 const keep = new Set(), perTeam = {};
 for (const a of sorted) if (a.team && !AUTO.has(a.source) && (perTeam[a.team] = (perTeam[a.team] || 0) + 1) <= PER_TEAM) keep.add(a);

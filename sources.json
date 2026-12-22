@@ -68,7 +68,7 @@
     { "name": "Basket USA · Memphis", "scope": "mem", "filter": true, "logo": "basketusa", "site": "https://www.basketusa.com/equipe/memphis/", "feeds": ["https://www.basketusa.com/feed/"] },
     { "name": "Basket USA", "logo": "basketusa", "scope": "sport:Basket", "keep": "all", "site": "https://www.basketusa.com/",
       "feeds": ["https://www.basketusa.com/feed/"] },
-    { "name": "Le Phocéen", "scope": "om", "titleStartExclude": ["talk show", "om au cafe", "commentaires", "commentaire"], "site": "https://www.lephoceen.fr/",
+    { "name": "Le Phocéen", "scope": "om", "filter": ["olympien", "olympiens", "olympienne", "olympiennes", "marseillais", "marseillaise", "marseillaises", "phoceen", "phoceens", "genesio", "gouiri", "hojbjerg", "aguerd", "weah", "koum", "maupay"], "exclude": ["le forum om", "forum om", "en direct", "direct live", "notez les", "les notes", "notes de la presse", "tops et flops", "combien de tops", "troisieme mi-temps", "le onze", "onze de depart", "compos, horaire", "chaine tv", "indices sur la compo"], "titleStartExclude": ["talk show", "om au cafe", "commentaires", "commentaire"], "site": "https://www.lephoceen.fr/",
       "feeds": ["https://www.lephoceen.fr/rss.xml", "https://news.google.com/rss/search?q=site:lephoceen.fr+when:7d&hl=fr&gl=FR&ceid=FR:fr", "https://www.bing.com/news/search?q=site%3Alephoceen.fr&format=rss&setlang=fr"] },
     { "name": "L'Équipe · Foot", "logo": "lequipe", "urlExclude": ["/Video/", "/Medias/"], "scope": "sport:Foot", "keep": "all", "site": "https://www.lequipe.fr/Football/",
       "feeds": ["https://dwh.lequipe.fr/api/edito/rss?path=/Football/"] },
